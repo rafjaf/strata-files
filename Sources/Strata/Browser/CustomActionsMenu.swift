@@ -8,6 +8,7 @@ import StrataActions
     let decision: PaneSelectionDecision
     let inputs: ActionSelection
     let revision: UUID
+    let requiresConfirmation: Bool
 
     func matches(_ browser: BrowserViewController) -> Bool {
         guard selection.matches(browser), decision.isCurrent() else { return false }
@@ -157,8 +158,9 @@ import StrataActions
         if actions.isEmpty {
             menu.addItem(withTitle: ActionError.selection.localizedDescription, action: nil, keyEquivalent: "").isEnabled = false
         }
+        let suffix = origin.requiresConfirmation ? "…" : ""
         for action in actions {
-            let item = menu.addItem(withTitle: action.name + "…", action: #selector(BrowserViewController.runCustomAction(_:)), keyEquivalent: "")
+            let item = menu.addItem(withTitle: action.name + suffix, action: #selector(BrowserViewController.runCustomAction(_:)), keyEquivalent: "")
             item.image = NSImage(systemSymbolName: action.icon, accessibilityDescription: nil)
             item.target = browser
             if let toolbarItem {
@@ -234,7 +236,8 @@ extension BrowserViewController {
         let folder = background ? actionBackground : nil
         guard background == entries.isEmpty, !background || folder != nil,
               let inputs = ActionSelection(entries: entries, backgroundFolder: folder, copies: services.copies) else { return nil }
-        let origin = ActionOrigin(selection: selection, decision: currentSelectionDecision(), inputs: inputs, revision: revision)
+        let origin = ActionOrigin(selection: selection, decision: currentSelectionDecision(), inputs: inputs,
+                                  revision: revision, requiresConfirmation: services.preferences.confirmCustomActions)
         return origin.matches(self) ? origin : nil
     }
 
