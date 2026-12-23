@@ -11453,7 +11453,98 @@
   },
   {
     "file": "Strata/Model/FileOps.swift",
-    "find": "if let refusal = RemovalVolume.refusal(in: urls, read: volume) { return ([], [], [], refusal) }",
+    "find": "try FileManager.default.trashItem(at: url, resultingItemURL: &result)\n        return result as URL?",
+    "replace": "throw CocoaError(.fileWriteNoPermission)",
+    "rule": "Volume Trash fallback: a working Trash never gets the chosen items",
+    "tests": "TrashUndoTests/onlyTheSelectionGoesAndUndoPutsItBack"
+  },
+  {
+    "file": "Strata/Model/Trash.swift",
+    "find": "if destination < 0, errno == EACCES, retry {",
+    "replace": "if false {",
+    "rule": "Volume Trash retry: a brief denial skips a usable Trash",
+    "tests": "TrashFallbackTests/aBriefDenialRetriesOnlyTheTrashOpenAndPreservesCollisions"
+  },
+  {
+    "file": "Strata/Model/Trash.swift",
+    "find": "let retry = !deniedRoots.contains(key)",
+    "replace": "let retry = true",
+    "rule": "Volume Trash retry: each sibling waits for an inaccessible Trash",
+    "tests": "TrashFallbackTests/aPersistentDenialWaitsOnlyOnceForSiblings"
+  },
+  {
+    "file": "Strata/Model/Trash.swift",
+    "find": "return try item.withParent { parent, name, info in",
+    "replace": "let item = try ChosenFile(item.url)\n        return try item.withParent { parent, name, info in",
+    "rule": "Volume Trash retry: a replacement moves after waiting",
+    "tests": "TrashFallbackTests/aReplacementDuringTheRetryNeverMoves"
+  },
+  {
+    "file": "Strata/Model/Trash.swift",
+    "find": "try ExclusiveRename.move(name, in: parent, to: target, in: destination, expected: item.identity)",
+    "replace": "throw POSIXError(.EACCES)",
+    "rule": "Volume Trash fallback: a writable Trash is skipped after native failure",
+    "tests": "TrashFallbackTests/nativeFailureMovesToTheVolumesTrashWithoutReplacingAnythingAndUndoRestoresTheSelection"
+  },
+  {
+    "file": "Strata/Model/Trash.swift",
+    "find": "where error.code == .EEXIST || error.code == .ENOTEMPTY {\n                    continue",
+    "replace": "where error.code == .EEXIST || error.code == .ENOTEMPTY {\n                    throw error",
+    "rule": "Volume Trash fallback: a collision prevents moving the new item under another name",
+    "tests": "TrashFallbackTests/nativeFailureMovesToTheVolumesTrashWithoutReplacingAnythingAndUndoRestoresTheSelection"
+  },
+  {
+    "file": "Strata/Model/Trash.swift",
+    "find": "open(folder.path, O_SEARCH | O_NOFOLLOW_ANY | O_CLOEXEC)",
+    "replace": "open(folder.path, O_SEARCH | O_CLOEXEC)",
+    "rule": "Volume Trash fallback: a linked Trash redirects the move",
+    "tests": "TrashFallbackTests/aLinkedTrashNeverReceivesTheSelection"
+  },
+  {
+    "file": "Strata/Model/FileOps.swift",
+    "find": "let item = try? original.reopen()",
+    "replace": "let item = try? ChosenFile(url)",
+    "rule": "Volume Trash fallback: a replacement inherits the native attempt",
+    "tests": "TrashFallbackTests/aReplacementDuringTheNativeAttemptNeverMovesOrGetsOffered"
+  },
+  {
+    "file": "Strata/Model/FileOps.swift",
+    "find": "identities.append(item.identity)",
+    "replace": "identities.append(nil)",
+    "rule": "Volume Trash fallback: History loses a manual move in a mixed selection",
+    "tests": "TrashFallbackTests/mixedVolumesKeepNativeAndManualMovesTogetherAndOfferOnlyRemovableFailures"
+  },
+  {
+    "file": "Strata/Browser/Deletion.swift",
+    "find": "alert.buttons[1].keyEquivalent = \"\\r\"",
+    "replace": "alert.buttons[1].keyEquivalent = \"\"",
+    "rule": "Volume Trash fallback: Cancel loses its default shortcut",
+    "tests": "TrashFallbackTests/deniedTrashRequiresExplicitApprovalAndKeepsTheWholeSelection"
+  },
+  {
+    "file": "Strata/Browser/Deletion.swift",
+    "find": "original.reopen(), Trash.canDelete(item)",
+    "replace": "original.reopen()",
+    "rule": "Volume Trash fallback: a locked item is offered for deletion",
+    "tests": "TrashFallbackTests/sourcePermissionsAndUnrelatedErrorsNeverOfferDeletion"
+  },
+  {
+    "file": "Strata/Browser/Deletion.swift",
+    "find": "guard let item = try? original.reopen()",
+    "replace": "guard let item = try? ChosenFile(url)",
+    "rule": "Volume Trash fallback: a new parent inherits a failed move before the question",
+    "tests": "TrashFallbackTests/aReplacementCannotInheritTheFailedMoveBeforeOrAfterThePrompt"
+  },
+  {
+    "file": "Strata/Model/FileOps.swift",
+    "find": "noTrash.urls.append(url)\n                noTrash.denied",
+    "replace": "noTrash.urls.append(contentsOf: urls)\n                noTrash.denied",
+    "rule": "Volume Trash fallback: the prompt includes items already in the Trash",
+    "tests": "TrashFallbackTests/onlyFailedItemsAreOfferedAndOnlySuccessfulMovesAreUndoable"
+  },
+  {
+    "file": "Strata/Model/FileOps.swift",
+    "find": "if let refusal = RemovalVolume.refusal(in: urls, read: readVolume, mounted: { mounts[FilePathKey($0)] = $1 }) {\n            return ([], [], refusal)\n        }",
     "replace": "// Skip the read-only batch preflight.",
     "rule": "Read-only removal Trash moves writable items before discovering a protected item",
     "tests": "RemovalVolumeTests/aReadOnlyItemRefusesTheWholeTrashSelectionBeforeAnythingMoves"
@@ -15281,6 +15372,13 @@
     "replace": "        read()",
     "rule": "A change an expanded folder's watcher reports while it's read is lost",
     "tests": "FolderChangeReadsTests/anExpandedFoldersChangesDuringItsReadShareOneReadAfterIt"
+  },
+  {
+    "file": "Strata/Model/DirectoryEnumeration.swift",
+    "find": "entry.matchesForReading(current)",
+    "replace": "current.inode != 0",
+    "rule": "Repeated listing rows hide a replacement at the same path",
+    "tests": "DirectoryListingTests/aRepeatedListingRowIsAcceptedOnceOnlyWhileItStillNamesTheSameFile"
   },
   {
     "file": "Strata/Model/DirectoryEnumeration.swift",
